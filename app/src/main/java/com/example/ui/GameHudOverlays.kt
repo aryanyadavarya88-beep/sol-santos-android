@@ -292,15 +292,15 @@ fun CharacterSwitchWheelOverlay(
     ) {
         Surface(
             color = AsphaltCard,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(22.dp),
             modifier = Modifier
-                .padding(24.dp)
-                .fillMaxWidth()
-                .border(1.5.dp, SunsetGold.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+                .fillMaxWidth(0.78f)
+                .border(1.5.dp, SunsetGold.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
                 .clickable(enabled = false) {}
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
@@ -317,7 +317,7 @@ fun CharacterSwitchWheelOverlay(
                         Icon(Icons.Rounded.Close, contentDescription = "Close", tint = TextPrimary)
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -347,12 +347,12 @@ fun CharacterSwitchWheelOverlay(
                                 error = preview,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(72.dp)
+                                    .size(64.dp)
                                     .aspectRatio(1f)
                                     .clip(CircleShape)
                                     .border(2.5.dp, spec.accent, CircleShape)
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = cid.displayName.uppercase(),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -391,14 +391,14 @@ fun MissionBriefingDialog(
     ) {
         Surface(
             color = AsphaltCard,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(22.dp),
             modifier = Modifier
-                .padding(20.dp)
-                .fillMaxWidth()
-                .border(1.5.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+                .fillMaxWidth(0.76f)
+                .border(1.5.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
                 .clickable(enabled = false) {}
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)

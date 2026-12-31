@@ -17,14 +17,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -242,26 +244,26 @@ private fun GameScreen(
         // Full-bleed open-world 2.5D Canvas
         WorldCanvas(engine = vm.engine, frameTick = snapshot.frameTick)
 
-        // Top HUD Safe Area
+        // Top HUD Safe Area (respects camera cutout on left/right in landscape)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top
         ) {
-            // Left: Minimap Radar + Health/Armor/Special bars + District
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            // Left: Compact Landscape Minimap Radar + Health/Armor/Special bars + District
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MinimapCanvas(
                     engine = vm.engine,
                     frameTick = snapshot.frameTick,
                     onTapOpenMap = { showPhoneTab = PhoneTab.MAP },
-                    modifier = Modifier.size(width = 128.dp, height = 98.dp)
+                    modifier = Modifier.size(width = 132.dp, height = 84.dp)
                 )
                 VitalBarsRow(
                     snapshot = snapshot,
-                    modifier = Modifier.width(128.dp)
+                    modifier = Modifier.width(132.dp)
                 )
                 Surface(
                     color = HudGlass,
@@ -278,45 +280,159 @@ private fun GameScreen(
                 }
             }
 
-            // Right: Cash Counter, Wanted Stars, Character Switch, Phone
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            // Center: Active Mission Strip / Quick Mission Chip (keeps center viewport wide open)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Surface(
-                    color = HudGlass,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.border(1.dp, MoneyEmerald.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                ) {
-                    Text(
-                        text = "$${"%,d".format(profile.cash)}",
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 26.sp),
-                        color = MoneyEmerald,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
-                }
-
-                WantedStarsRow(
-                    stars = snapshot.wantedStars,
-                    evading = snapshot.evadingPolice,
-                    pulseTime = vm.engine.worldTime
-                )
-
-                if (snapshot.inVehicle) {
+                val activeM = snapshot.activeMission
+                if (activeM != null) {
+                    val stage = activeM.currentStage
                     Surface(
                         color = HudGlass,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .widthIn(max = 420.dp)
+                            .border(1.5.dp, SunsetGold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
                     ) {
-                        Text(
-                            text = "${snapshot.speedKmh} KM/H  •  ${snapshot.vehicleName.uppercase()}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${activeM.def.title.uppercase()}  •  ${stage.title}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = SunsetGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (activeM.requiredCount > 1) {
+                                        "${stage.instruction} (${activeM.collectedCount}/${activeM.requiredCount})"
+                                    } else stage.instruction,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (activeM.stageTimeRemaining > 0f) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "${activeM.stageTimeRemaining.toInt()}s",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = if (activeM.stageTimeRemaining < 15f) SirenRed else SunsetGold
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Abandon mission",
+                                tint = TextSecondary,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clickable { vm.abandonMission() }
+                            )
+                        }
+                    }
+                } else {
+                    val nearbyM = snapshot.nearbyMissionStart
+                    when {
+                        nearbyM != null -> {
+                            Button(
+                                onClick = { vm.openBriefing(nearbyM) },
+                                colors = ButtonDefaults.buttonColors(containerColor = SunsetGold, contentColor = ObsidianVoid),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.height(48.dp).testTag("nearby_mission_button")
+                            ) {
+                                Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("START: ${nearbyM.title.uppercase()}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                            }
+                        }
+                        snapshot.nearPayNSpray -> {
+                            Button(
+                                onClick = { vm.engine.triggerPayNSpray() },
+                                colors = ButtonDefaults.buttonColors(containerColor = MoneyEmerald, contentColor = ObsidianVoid),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.height(48.dp).testTag("pay_n_spray_button")
+                            ) {
+                                Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("PAY 'N' SPRAY", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                            }
+                        }
+                        snapshot.toastText != null -> {
+                            Surface(
+                                color = HudGlass,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                            ) {
+                                Text(
+                                    text = snapshot.toastText.orEmpty(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                        else -> {
+                            val nextM = vm.nextRecommendedMission()
+                            if (nextM != null) {
+                                Surface(
+                                    color = HudGlass,
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier
+                                        .border(1.dp, characterColor(nextM.lead).copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                                        .clickable { vm.openBriefing(nextM) }
+                                        .testTag("next_mission_chip")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Flag, contentDescription = null, tint = characterColor(nextM.lead), modifier = Modifier.size(15.dp))
+                                        Text(
+                                            text = "NEXT: ${nextM.title.uppercase()}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
+            }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Right: Cash Counter, Wanted Stars, Speedometer, Character Switch & Phone
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = HudGlass,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.border(1.dp, MoneyEmerald.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    ) {
+                        Text(
+                            text = "$${"%,d".format(profile.cash)}",
+                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 23.sp),
+                            color = MoneyEmerald,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+
                     // Character Switch Button
                     Box(
                         modifier = Modifier
@@ -363,151 +479,40 @@ private fun GameScreen(
                             imageVector = Icons.Rounded.Smartphone,
                             contentDescription = "Open crew phone",
                             tint = SunsetGold,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
-            }
-        }
 
-        // Active Mission Objective Strip OR Quick Next Mission Chip
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 138.dp, start = 14.dp, end = 14.dp)
-        ) {
-            val activeM = snapshot.activeMission
-            if (activeM != null) {
-                val stage = activeM.currentStage
-                Surface(
-                    color = HudGlass,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.5.dp, SunsetGold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                WantedStarsRow(
+                    stars = snapshot.wantedStars,
+                    evading = snapshot.evadingPolice,
+                    pulseTime = vm.engine.worldTime
+                )
+
+                if (snapshot.inVehicle) {
+                    Surface(
+                        color = HudGlass,
+                        shape = RoundedCornerShape(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${activeM.def.title.uppercase()}  •  ${stage.title}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = SunsetGold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (activeM.requiredCount > 1) {
-                                    "${stage.instruction} (${activeM.collectedCount}/${activeM.requiredCount})"
-                                } else stage.instruction,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (activeM.stageTimeRemaining > 0f) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "${activeM.stageTimeRemaining.toInt()}s",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = if (activeM.stageTimeRemaining < 15f) SirenRed else SunsetGold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Abandon mission",
-                            tint = TextSecondary,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clickable { vm.abandonMission() }
+                        Text(
+                            text = "${snapshot.speedKmh} KM/H  •  ${snapshot.vehicleName.uppercase()}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
-                    }
-                }
-            } else {
-                // Contextual Nearby Mission Start / Pay 'N' Spray / Toast / Quick Launch
-                val nearbyM = snapshot.nearbyMissionStart
-                when {
-                    nearbyM != null -> {
-                        Button(
-                            onClick = { vm.openBriefing(nearbyM) },
-                            colors = ButtonDefaults.buttonColors(containerColor = SunsetGold, contentColor = ObsidianVoid),
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.height(48.dp).testTag("nearby_mission_button")
-                        ) {
-                            Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("START: ${nearbyM.title.uppercase()}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                        }
-                    }
-                    snapshot.nearPayNSpray -> {
-                        Button(
-                            onClick = { vm.engine.triggerPayNSpray() },
-                            colors = ButtonDefaults.buttonColors(containerColor = MoneyEmerald, contentColor = ObsidianVoid),
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.height(48.dp).testTag("pay_n_spray_button")
-                        ) {
-                            Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("PAY 'N' SPRAY — REPAIR & CLEAR HEAT", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                        }
-                    }
-                    snapshot.toastText != null -> {
-                        Surface(
-                            color = HudGlass,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
-                        ) {
-                            Text(
-                                text = snapshot.toastText.orEmpty(),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                    else -> {
-                        val nextM = vm.nextRecommendedMission()
-                        if (nextM != null) {
-                            Surface(
-                                color = HudGlass,
-                                shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier
-                                    .border(1.dp, characterColor(nextM.lead).copy(alpha = 0.6f), RoundedCornerShape(999.dp))
-                                    .clickable { vm.openBriefing(nextM) }
-                                    .testTag("next_mission_chip")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Flag, contentDescription = null, tint = characterColor(nextM.lead), modifier = Modifier.size(16.dp))
-                                    Text(
-                                        text = "NEXT: ${nextM.title.uppercase()}",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
         }
 
-        // Bottom Controls Row: Thumbstick (Left) + Action/Pedal Cluster (Right)
+        // Bottom Two-Hand Controls Row: Thumbstick (Left) + Action/Pedal Cluster (Right)
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 22.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom
         ) {
@@ -536,7 +541,7 @@ private fun GameScreen(
             visible = notice != null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 170.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 18.dp)
         ) {
             Surface(
                 color = Color(0xEE1E293B),

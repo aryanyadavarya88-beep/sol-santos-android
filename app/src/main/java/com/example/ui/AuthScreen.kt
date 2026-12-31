@@ -10,15 +10,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -106,64 +107,77 @@ fun AuthScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Cinematic bottom-heavy noir gradient scrim
+        // Cinematic left-to-right + bottom noir gradient scrim for crisp landscape legibility
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        0.0f to Color(0x550A0D12),
-                        0.38f to Color(0x220A0D12),
-                        0.68f to Color(0xCC0A0D12),
-                        1.0f to Color(0xFA0A0D12)
+                    Brush.horizontalGradient(
+                        0.0f to Color(0xBB0A0D12),
+                        0.5f to Color(0x660A0D12),
+                        1.0f to Color(0xEE0A0D12)
                     )
                 )
         )
 
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 28.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(28.dp)
         ) {
-            // Top edition badge
-            Surface(
-                color = Color(0x990A0D12),
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.border(1.dp, SunsetGold.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = SunsetGold,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "OPEN-WORLD HEIST CAMPAIGN",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = SunsetGold
-                    )
-                }
-            }
-
-            // Bottom title, crew portraits, and sign-in trigger
+            // Left: Edition Badge, Big Display Title & Crew Trio
             AnimatedVisibility(
                 visible = contentVisible,
-                enter = fadeIn() + slideInVertically { it / 4 }
+                enter = fadeIn() + slideInVertically { it / 5 },
+                modifier = Modifier.weight(1.1f)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
                 ) {
-                    // Crew portrait trio
+                    Surface(
+                        color = Color(0x990A0D12),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.border(1.dp, SunsetGold.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shield,
+                                contentDescription = null,
+                                tint = SunsetGold,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "OPEN-WORLD HEIST CAMPAIGN",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = SunsetGold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "SOL SANTOS",
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 62.sp, lineHeight = 58.sp),
+                        color = Color.White
+                    )
+
+                    Text(
+                        text = "3 LEADS  •  12 HEIST MISSIONS  •  5-STAR CHASES",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MoneyEmerald
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
                     Row(
                         horizontalArrangement = Arrangement.spacedBy((-10).dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -172,52 +186,55 @@ fun AuthScreen(
                         CrewAvatarCircle(R.drawable.img_char_vincent_1798713333317, VincentBlue, "Vincent portrait", isCenter = true)
                         CrewAvatarCircle(R.drawable.img_char_rex_1798713332603, RexOrange, "Rex portrait")
                     }
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
+            // Right: Sign-In Action Card
+            Surface(
+                color = Color(0xCC0D1219),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier
+                    .weight(0.9f)
+                    .border(1.dp, SunsetGold.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
                     Text(
-                        text = "SOL SANTOS",
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 68.sp, lineHeight = 64.sp),
-                        color = Color.White,
+                        text = "READY TO ROLL?",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = SunsetGold,
                         textAlign = TextAlign.Center
                     )
-
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "3 LEADS  •  12 HEIST MISSIONS  •  5-STAR CHASES",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MoneyEmerald,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "Sign in to sync your story progress, heist cash, upgrades, and custom garage across devices.",
+                        text = "Sign in to sync your story missions, heist cash, upgrades, and garage across devices.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     if (errorMessage != null) {
                         Surface(
                             color = SirenRed.copy(alpha = 0.18f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, SirenRed.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                .border(1.dp, SirenRed.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                         ) {
                             Text(
                                 text = errorMessage.orEmpty(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color(0xFFFFB4B8),
-                                modifier = Modifier.padding(12.dp),
+                                modifier = Modifier.padding(10.dp),
                                 textAlign = TextAlign.Center
                             )
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
 
                     Button(
@@ -246,38 +263,38 @@ fun AuthScreen(
                             containerColor = SunsetGold,
                             contentColor = ObsidianVoid
                         ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(58.dp)
+                            .height(54.dp)
                             .testTag("google_sign_in_button")
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                                 color = ObsidianVoid,
                                 strokeWidth = 2.5.dp
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "ENTERING SOL SANTOS...",
+                                text = "ENTERING...",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Login,
                                 contentDescription = null,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "SIGN IN WITH GOOGLE TO PLAY",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                                text = "SIGN IN WITH GOOGLE",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Cloud Save powered securely by Firebase",
                         style = MaterialTheme.typography.labelSmall,
