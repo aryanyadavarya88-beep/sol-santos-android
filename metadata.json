@@ -1,0 +1,6 @@
+{
+  "name": "Sol Santos",
+  "description": "Open-world action heist game inspired by sun-drenched West Coast crime stories, featuring three crew leads, drivable vehicles, police chases, and a full story mission campaign.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Persistent player career stats, crew upgrades, owned vehicles, and cash for Sol Santos.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "cash": { "type": "integer", "description": "In-game heist cash balance." },
+        "respectXp": { "type": "integer", "description": "Cumulative crew respect XP." },
+        "activeCharacter": { "type": "string", "enum": ["MARCUS", "VINCENT", "REX"] },
+        "armorLevel": { "type": "integer", "description": "Armor upgrade tier (1-5)." },
+        "drivingLevel": { "type": "integer", "description": "Driving handling tier (1-5)." },
+        "specialLevel": { "type": "integer", "description": "Special ability charge tier (1-5)." },
+        "bestWantedEscaped": { "type": "integer", "description": "Highest wanted star level escaped (0-5)." },
+        "ownedVehicleIds": { "type": "array", "description": "Unlocked garage vehicle IDs (max 20)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "cash",
+        "respectXp",
+        "activeCharacter",
+        "armorLevel",
+        "drivingLevel",
+        "specialLevel",
+        "bestWantedEscaped",
+        "ownedVehicleIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MissionProgress": {
+      "title": "MissionProgress",
+      "description": "Completion record and best medal for a single Sol Santos story mission.",
+      "type": "object",
+      "properties": {
+        "missionId": { "type": "string", "description": "Story mission ID matching document ID." },
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "completed": { "type": "boolean", "description": "Whether the mission has been completed." },
+        "bestMedal": { "type": "string", "enum": ["NONE", "BRONZE", "SILVER", "GOLD"] },
+        "bestTimeSeconds": { "type": "integer", "description": "Best completion duration in seconds." },
+        "completions": { "type": "integer", "description": "Number of times completed." },
+        "earnedCash": { "type": "integer", "description": "Total cash earned from this mission." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "missionId",
+        "userId",
+        "completed",
+        "bestMedal",
+        "bestTimeSeconds",
+        "completions",
+        "earnedCash",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Player career profile isolated by owner UID."
+    },
+    "/users/{userId}/missionProgress/{missionId}": {
+      "schema": { "$ref": "#/entities/MissionProgress" },
+      "description": "Per-mission completion records scoped to owner UID."
+    }
+  }
+}
