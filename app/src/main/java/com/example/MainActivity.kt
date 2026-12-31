@@ -102,6 +102,7 @@ import com.example.ui.theme.SunsetGold
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.GameViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 
@@ -119,6 +120,13 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SolSantosAppRoot() {
+    val context = LocalContext.current
+    val firebaseReady = remember(context) { FirebaseApp.getApps(context).isNotEmpty() }
+    if (!firebaseReady) {
+        AuthScreen(onAuthSuccess = {})
+        return
+    }
+
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
