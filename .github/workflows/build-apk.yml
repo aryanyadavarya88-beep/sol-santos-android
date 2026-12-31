@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -18,22 +19,32 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK Licenses & Platform
+      - name: Configure Android SDK 37.0 & Licenses
         run: |
-          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          ANDROID_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_DIR" >> "$GITHUB_ENV"
+          echo "sdk.dir=$ANDROID_DIR" > local.properties
+
+          SDKMANAGER="$ANDROID_DIR/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+            SDKMANAGER=$(find "$ANDROID_DIR" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
           fi
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses > /dev/null || true
-            "$SDKMANAGER" "platform-tools" "build-tools;36.0.0" || true
-            "$SDKMANAGER" "platforms;android-37" || "$SDKMANAGER" --channel=3 "platforms;android-37" || true
-          else
-            echo "Warning: sdkmanager not found under $ANDROID_HOME"
-          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+
+          # Pre-accept standard Android SDK licenses
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+
+          # Install exact packages matching app/build.gradle.kts (compileSdk 37.0)
+          "$SDKMANAGER" --install "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" \
+            || "$SDKMANAGER" --channel=3 --install "build-tools;37.0.0" "platforms;android-37.0" \
+            || "$SDKMANAGER" --install "build-tools;36.0.0" "platforms;android-36"
+
+          echo "Installed platforms:"
+          ls -la "$ANDROID_DIR/platforms" || true
+          echo "Installed build-tools:"
+          ls -la "$ANDROID_DIR/build-tools" || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -55,10 +66,16 @@ jobs:
           fi
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          gradle :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
+            --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SolSantos-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
