@@ -33,18 +33,38 @@ jobs:
           fi
           echo "Using sdkmanager: $SDKMANAGER"
 
-          # Pre-accept standard Android SDK licenses
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          # Accept all Android SDK licenses
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_DIR" --licenses > /dev/null 2>&1 || true
 
-          # Install exact packages matching app/build.gradle.kts (compileSdk 37.0)
-          "$SDKMANAGER" --install "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" \
-            || "$SDKMANAGER" --channel=3 --install "build-tools;37.0.0" "platforms;android-37.0" \
-            || "$SDKMANAGER" --install "build-tools;36.0.0" "platforms;android-36"
+          # Find and install exact SDK 37.0 packages (default or preview channels 0-3)
+          if [ ! -f "$ANDROID_DIR/platforms/android-37.0/android.jar" ]; then
+            "$SDKMANAGER" --sdk_root="$ANDROID_DIR" --install "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" \
+              || "$SDKMANAGER" --sdk_root="$ANDROID_DIR" --channel=3 --install "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" \
+              || true
+          fi
 
-          echo "Installed platforms:"
-          ls -la "$ANDROID_DIR/platforms" || true
-          echo "Installed build-tools:"
-          ls -la "$ANDROID_DIR/build-tools" || true
+          # Also re-accept licenses after installing newer channel packages
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_DIR" --licenses > /dev/null 2>&1 || true
+
+          PLATFORMS=$(ls "$ANDROID_DIR/platforms" 2>/dev/null | tr '\n' ' ')
+          BUILD_TOOLS=$(ls "$ANDROID_DIR/build-tools" 2>/dev/null | tr '\n' ' ')
+          echo "Installed platforms: $PLATFORMS"
+          echo "Installed build-tools: $BUILD_TOOLS"
+
+          if [ ! -d "$ANDROID_DIR/platforms/android-37.0" ]; then
+            AVAIL=$("$SDKMANAGER" --sdk_root="$ANDROID_DIR" --channel=3 --list 2>/dev/null | grep -E "platforms;android-3[67]|build-tools;3[67]" | head -n 20 || true)
+            {
+              echo "### SDK 37.0 Missing"
+              echo "Installed platforms: \`$PLATFORMS\`"
+              echo "Installed build-tools: \`$BUILD_TOOLS\`"
+              echo '```'
+              echo "$AVAIL"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "ERROR: platforms;android-37.0 not installed."
+            echo "$AVAIL"
+            exit 1
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -67,11 +87,35 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          set +e
           gradle :app:assembleDebug \
             --no-daemon \
             --no-configuration-cache \
+            --no-build-cache \
+            --console=plain \
             -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
-            --stacktrace
+            > /tmp/gradle.log 2>&1
+          EXIT_CODE=$?
+          set -e
+
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            SUMMARY=$(grep -nE -A 6 "FAILURE:|What went wrong:|Execution failed for task|^> |^e: |ERROR:" /tmp/gradle.log | tail -n 35 || true)
+            if [ -z "$SUMMARY" ]; then
+              SUMMARY=$(tail -n 30 /tmp/gradle.log)
+            fi
+            {
+              echo "### Build Error Summary"
+              echo '```'
+              echo "$SUMMARY"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "========== BUILD ERROR SUMMARY =========="
+            echo "$SUMMARY"
+            echo "========================================="
+            exit "$EXIT_CODE"
+          fi
+
+          tail -n 10 /tmp/gradle.log
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -79,3 +123,4 @@ jobs:
           name: SolSantos-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
