@@ -96,7 +96,11 @@ class GameViewModel(
 
     init {
         if (isOfflineOnly) {
-            _notice.value = "Offline mode: progress is not synced to cloud."
+            _notice.value = "Offline mode • No cloud save"
+            viewModelScope.launch {
+                kotlinx.coroutines.delay(3500L)
+                if (_notice.value == "Offline mode • No cloud save") _notice.value = null
+            }
         }
         viewModelScope.launch {
             repository.ensureProfileExists(displayNameHint)

@@ -24,7 +24,7 @@ class GameEngine(
         private set
     var playerY = 1220f
         private set
-    var playerAngle = (-PI / 2).toFloat()
+    var playerAngle = (PI / 2).toFloat()
         private set
     var playerWalkPhase = 0f
         private set
@@ -67,6 +67,8 @@ class GameEngine(
     private var evasionTimer = 0f
     private var policeSpawnTimer = 0f
     private var fireCooldown = 0f
+
+    private val worldLock = Any()
 
     // World entities
     val vehicles = mutableListOf<VehicleEntity>()
@@ -133,8 +135,8 @@ class GameEngine(
         skidMarks.clear()
         currentVehicleId = null
 
-        // Spawn starter player coupe right beside player
-        val starter = spawnVehicleInternal("veloce_gt", playerX + 64f, playerY + 40f, 0f)
+        // Spawn starter player coupe right beside player, facing south down Downtown canyon
+        val starter = spawnVehicleInternal("veloce_gt", playerX + 64f, playerY + 40f, (PI / 2).toFloat())
         // Spawn a couple iconic parked vehicles at districts
         spawnVehicleInternal("sol_suv", 1420f, 820f, 0f)
         spawnVehicleInternal("sand_buggy", 3620f, 440f, (PI / 2).toFloat())
@@ -336,7 +338,10 @@ class GameEngine(
         playerY = startY
         camX = startX
         camY = startY
-        val veh = spawnVehicleInternal(def.spawnVehicleSpecId, startX, startY, 0f)
+        val firstTarget = def.stages.firstOrNull()?.targetPoints?.firstOrNull()
+        val startAngle = if (firstTarget != null) atan2(firstTarget.y - startY, firstTarget.x - startX) else (PI / 2).toFloat()
+        playerAngle = startAngle
+        val veh = spawnVehicleInternal(def.spawnVehicleSpecId, startX, startY, startAngle)
         currentVehicleId = veh.id
         switchFlashAlpha = 0.7f
 
@@ -584,7 +589,7 @@ class GameEngine(
         }
     }
 
-    fun step(rawDt: Float, input: InputState): GameHudSnapshot {
+    fun step(rawDt: Float, input: InputState): GameHudSnapshot = synchronized(worldLock) {
         val dt = rawDt.coerceIn(0.001f, 0.05f)
         worldTime += dt
         frameTick++
@@ -786,15 +791,24 @@ class GameEngine(
             playerY = nextY
             playerAngle = angle
         } else {
-            // On-foot movement
-            val moveVec = Vec2(input.moveX, input.moveY)
-            val mag = moveVec.length().coerceAtMost(1f)
-            if (mag > 0.08f) {
+            // Camera-relative third-person on-foot movement (GTA 5 / Free Fire feel)
+            val forwardInput = -input.moveY
+            val turnInput = input.moveX
+            if (abs(turnInput) > 0.14f) {
+                playerAngle += turnInput * 2.6f * dt
+            }
+            val moveAmt = hypot(turnInput, forwardInput).coerceAtMost(1f)
+            if (moveAmt > 0.08f) {
                 val sprintBoost = if (input.sprint) 1.55f else 1f
                 val footSpeed = 205f * sprintBoost
-                val dir = moveVec.normalized()
-                var nextX = (playerX + dir.x * footSpeed * mag * dt).coerceIn(WorldMapData.OCEAN_WIDTH + 18f, WorldMapData.WORLD_WIDTH - 24f)
-                var nextY = (playerY + dir.y * footSpeed * mag * dt).coerceIn(24f, WorldMapData.WORLD_HEIGHT - 24f)
+                val fwdX = cos(playerAngle)
+                val fwdY = sin(playerAngle)
+                val rightX = -fwdY
+                val rightY = fwdX
+                val rawDir = Vec2(fwdX * forwardInput + rightX * turnInput * 0.45f, fwdY * forwardInput + rightY * turnInput * 0.45f)
+                val dir = rawDir.normalized()
+                var nextX = (playerX + dir.x * footSpeed * moveAmt * dt).coerceIn(WorldMapData.OCEAN_WIDTH + 18f, WorldMapData.WORLD_WIDTH - 24f)
+                var nextY = (playerY + dir.y * footSpeed * moveAmt * dt).coerceIn(24f, WorldMapData.WORLD_HEIGHT - 24f)
                 val radius = 14f
                 for (b in WorldMapData.buildings) {
                     val cx = nextX.coerceIn(b.x, b.x + b.w)
@@ -810,7 +824,6 @@ class GameEngine(
                 }
                 playerX = nextX
                 playerY = nextY
-                playerAngle = atan2(dir.y, dir.x)
                 playerWalkPhase += dt * (if (input.sprint) 13f else 8.5f)
             }
         }
@@ -1303,4 +1316,50 @@ class GameEngine(
         toastText = text
         toastTimer = 2.6f
     }
+
+    fun snapshotForRender(): RenderWorldSnapshot = synchronized(worldLock) {
+        RenderWorldSnapshot(
+            playerX = playerX,
+            playerY = playerY,
+            playerAngle = playerAngle,
+            playerWalkPhase = playerWalkPhase,
+            activeCharacter = activeCharacter,
+            currentVehicleId = currentVehicleId,
+            specialActive = specialActive,
+            inMission = activeMission != null,
+            isSnow = activeMission?.def?.isSnowPrologue == true,
+            completedMissionIds = completedMissionIds,
+            waypoint = waypoint,
+            worldTime = worldTime,
+            shakeAmount = shakeAmount,
+            vehicles = vehicles.toList(),
+            peds = peds.toList(),
+            pickups = pickups.toList(),
+            projectiles = projectiles.toList(),
+            particles = particles.toList(),
+            skidMarks = skidMarks.toList()
+        )
+    }
 }
+
+data class RenderWorldSnapshot(
+    val playerX: Float,
+    val playerY: Float,
+    val playerAngle: Float,
+    val playerWalkPhase: Float,
+    val activeCharacter: CharacterId,
+    val currentVehicleId: Int?,
+    val specialActive: Boolean,
+    val inMission: Boolean,
+    val isSnow: Boolean,
+    val completedMissionIds: Set<String>,
+    val waypoint: Vec2?,
+    val worldTime: Float,
+    val shakeAmount: Float,
+    val vehicles: List<VehicleEntity>,
+    val peds: List<PedEntity>,
+    val pickups: List<PickupEntity>,
+    val projectiles: List<Projectile>,
+    val particles: List<Particle>,
+    val skidMarks: List<SkidMark>
+)

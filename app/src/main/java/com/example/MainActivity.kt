@@ -297,11 +297,11 @@ private fun GameScreen(
                     engine = vm.engine,
                     frameTick = snapshot.frameTick,
                     onTapOpenMap = { showPhoneTab = PhoneTab.MAP },
-                    modifier = Modifier.size(width = 132.dp, height = 84.dp)
+                    modifier = Modifier.size(width = 118.dp, height = 74.dp)
                 )
                 VitalBarsRow(
                     snapshot = snapshot,
-                    modifier = Modifier.width(132.dp)
+                    modifier = Modifier.width(118.dp)
                 )
                 Surface(
                     color = HudGlass,
@@ -574,25 +574,28 @@ private fun GameScreen(
             )
         }
 
-        // Notice Snackbar Pill (if cloud warning)
+        // Transient Notice Pill (top-center so road, car & controls stay 100% clear)
         AnimatedVisibility(
             visible = notice != null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 18.dp)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(top = 66.dp)
         ) {
             Surface(
-                color = Color(0xEE1E293B),
-                shape = RoundedCornerShape(12.dp),
+                color = Color(0xCC1E293B),
+                shape = RoundedCornerShape(999.dp),
                 modifier = Modifier
                     .padding(horizontal = 24.dp)
                     .clickable { vm.dismissNotice() }
             ) {
                 Text(
                     text = notice.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     color = SunsetGold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                 )
             }
         }
