@@ -19,39 +19,44 @@ object Shaders3D {
         uniform float uIsSnow;
 
         void main() {
-            float y = clamp((vScreenPos.y + 0.12) * 0.92, 0.0, 1.0);
-            float az = vScreenPos.x * 1.15 + uCamYaw;
+            float y = clamp((vScreenPos.y + 0.12) * 0.95, 0.0, 1.0);
+            float az = vScreenPos.x * 1.18 + uCamYaw;
 
-            vec3 zenith = mix(vec3(0.06, 0.11, 0.27), vec3(0.28, 0.42, 0.62), uIsSnow);
-            vec3 midSky = mix(vec3(0.35, 0.20, 0.38), vec3(0.55, 0.67, 0.80), uIsSnow);
-            vec3 horizon = mix(vec3(0.95, 0.48, 0.24), vec3(0.82, 0.88, 0.94), uIsSnow);
-            vec3 lowGlow = mix(vec3(1.00, 0.78, 0.42), vec3(0.88, 0.92, 0.97), uIsSnow);
+            // Mature Los Santos golden-hour sky palette
+            vec3 zenith = mix(vec3(0.05, 0.10, 0.22), vec3(0.24, 0.36, 0.54), uIsSnow);
+            vec3 upperSky = mix(vec3(0.16, 0.22, 0.39), vec3(0.42, 0.54, 0.70), uIsSnow);
+            vec3 midSky = mix(vec3(0.50, 0.28, 0.34), vec3(0.62, 0.72, 0.84), uIsSnow);
+            vec3 horizon = mix(vec3(0.95, 0.50, 0.26), vec3(0.84, 0.89, 0.94), uIsSnow);
+            vec3 hazeGold = mix(vec3(1.00, 0.78, 0.46), vec3(0.90, 0.94, 0.98), uIsSnow);
 
-            vec3 sky = mix(lowGlow, horizon, smoothstep(0.0, 0.18, y));
-            sky = mix(sky, midSky, smoothstep(0.14, 0.48, y));
-            sky = mix(sky, zenith, smoothstep(0.42, 0.98, y));
+            vec3 sky = mix(hazeGold, horizon, smoothstep(0.0, 0.14, y));
+            sky = mix(sky, midSky, smoothstep(0.12, 0.34, y));
+            sky = mix(sky, upperSky, smoothstep(0.30, 0.62, y));
+            sky = mix(sky, zenith, smoothstep(0.58, 1.0, y));
 
-            // Dramatic wispy sunset clouds
-            float c1 = sin(az * 3.1 + uTime * 0.015) * cos(y * 14.0 + sin(az * 1.7));
-            float c2 = sin(az * 6.3 - uTime * 0.01 + 1.4) * sin(y * 22.0);
-            float cloudMask = smoothstep(0.18, 0.72, c1 * 0.6 + c2 * 0.4);
-            cloudMask *= smoothstep(0.08, 0.24, y) * (1.0 - smoothstep(0.65, 0.95, y));
-            vec3 cloudCol = mix(vec3(1.0, 0.68, 0.40), vec3(0.95, 0.97, 1.0), uIsSnow);
-            sky = mix(sky, cloudCol, cloudMask * 0.38);
+            // Layered realistic coastal clouds with dark tops and sunlit warm rims
+            float band1 = sin(az * 2.6 + uTime * 0.012) * cos(y * 16.0 + sin(az * 1.5));
+            float band2 = sin(az * 5.8 - uTime * 0.008 + 1.2) * sin(y * 28.0 + cos(az * 3.1));
+            float cloud = smoothstep(0.16, 0.74, band1 * 0.55 + band2 * 0.45);
+            float cloudEnv = smoothstep(0.06, 0.20, y) * (1.0 - smoothstep(0.60, 0.92, y));
+            float cLit = smoothstep(0.0, 0.5, 0.55 - y);
+            vec3 cloudCol = mix(vec3(0.30, 0.26, 0.38), vec3(1.0, 0.70, 0.42), cLit * (1.0 - uIsSnow * 0.6));
+            sky = mix(sky, cloudCol, cloud * cloudEnv * 0.46);
 
-            // Setting sun disc in the western coastal direction (~yaw = PI)
+            // Setting sun Mie scattering glow & sharp core over western ocean (~yaw = PI)
             float sunDiff = sin((az - 3.14159) * 0.5);
-            float sunDist = length(vec2(sunDiff * 2.2, (y - 0.16) * 1.8));
-            float halo = exp(-sunDist * 3.6) * (1.0 - uIsSnow * 0.55);
-            float disc = 1.0 - smoothstep(0.065, 0.088, sunDist);
-            vec3 sunColor = mix(vec3(1.0, 0.88, 0.55), vec3(0.95, 0.98, 1.0), uIsSnow);
-            sky += sunColor * halo * 0.55;
-            sky = mix(sky, vec3(1.0, 0.97, 0.86), disc * 0.95);
+            float sunDist = length(vec2(sunDiff * 2.4, (y - 0.16) * 2.0));
+            float wideGlow = exp(-sunDist * 1.7) * (1.0 - uIsSnow * 0.6);
+            float corona = exp(-sunDist * 5.8) * (1.0 - uIsSnow * 0.55);
+            float disc = 1.0 - smoothstep(0.042, 0.062, sunDist);
+            sky += mix(vec3(0.95, 0.45, 0.20), vec3(0.85, 0.92, 1.0), uIsSnow) * wideGlow * 0.36;
+            sky += mix(vec3(1.0, 0.86, 0.52), vec3(0.95, 0.98, 1.0), uIsSnow) * corona * 0.62;
+            sky = mix(sky, vec3(1.0, 0.97, 0.88), disc * 0.96);
 
-            // Below horizon dark haze
-            float groundFade = smoothstep(-0.08, 0.02, vScreenPos.y);
-            vec3 groundFog = mix(vec3(0.18, 0.12, 0.16), vec3(0.62, 0.70, 0.80), uIsSnow);
-            sky = mix(groundFog, sky, groundFade);
+            // Ground horizon haze
+            float gFade = smoothstep(-0.08, 0.02, vScreenPos.y);
+            vec3 gHaze = mix(vec3(0.18, 0.13, 0.15), vec3(0.62, 0.70, 0.80), uIsSnow);
+            sky = mix(gHaze, sky, gFade);
 
             gl_FragColor = vec4(sky, 1.0);
         }
@@ -59,7 +64,6 @@ object Shaders3D {
 
     const val WORLD_VERTEX_SHADER = """
         uniform mat4 uMVP;
-        uniform mat4 uModel;
         attribute vec3 aPosition;
         attribute vec3 aNormal;
         attribute vec4 aColor;
@@ -71,8 +75,7 @@ object Shaders3D {
         varying vec2 vUV;
 
         void main() {
-            vec4 wp = uModel * vec4(aPosition, 1.0);
-            vWorldPos = wp.xyz;
+            vWorldPos = aPosition;
             vWorldNormal = aNormal;
             vColor = aColor;
             vUV = aUV;
@@ -82,6 +85,9 @@ object Shaders3D {
 
     const val WORLD_FRAGMENT_SHADER = """
         precision mediump float;
+
+        uniform sampler2D uTex;
+        uniform float uUseTex;
 
         uniform vec3 uCamPos;
         uniform vec3 uSunDir;
@@ -97,18 +103,21 @@ object Shaders3D {
         varying vec4 vColor;
         varying vec2 vUV;
 
-        float hash21(vec2 p) {
-            p = fract(p * vec2(123.34, 456.21));
-            p += dot(p, p + 45.32);
-            return fract(p.x * p.y);
+        vec3 acesFilm(vec3 x) {
+            float a = 2.51;
+            float b = 0.03;
+            float c = 2.43;
+            float d = 0.59;
+            float e = 0.14;
+            return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
         }
 
         void main() {
-            // Material 4 = Emissive unlit (beacons, headlights, sirens, particles, sun glow)
+            // Material 4 = Unlit Emissive (beacons, headlights, LED brake bars, sirens, road markings)
             if (uMaterial > 3.5 && uMaterial < 4.5) {
                 float dist = length(vWorldPos - uCamPos);
-                float fog = clamp((dist - uFogStart * 1.4) / max(uFogEnd * 1.6 - uFogStart, 1.0), 0.0, 0.55);
-                vec3 emCol = mix(vColor.rgb, uFogColor, fog * 0.4);
+                float fog = clamp((dist - uFogStart * 1.3) / max(uFogEnd * 1.6 - uFogStart, 1.0), 0.0, 0.62);
+                vec3 emCol = mix(vColor.rgb, uFogColor, fog * 0.45);
                 gl_FragColor = vec4(emCol, vColor.a);
                 return;
             }
@@ -119,90 +128,92 @@ object Shaders3D {
             vec3 H = normalize(L + V);
 
             vec3 baseColor = vColor.rgb;
-            float specStrength = 0.08;
+            if (uUseTex > 0.5) {
+                vec3 texCol = texture2D(uTex, vUV).rgb;
+                // Preserve full crisp window/brick/tile color for facade & roof textures
+                if (uMaterial > 0.5 && uMaterial < 1.5) {
+                    baseColor = mix(texCol * baseColor, texCol, 0.42);
+                } else {
+                    baseColor = baseColor * texCol;
+                }
+            }
+
+            float specStrength = 0.10;
             float shininess = 24.0;
             vec3 emissive = vec3(0.0);
 
-            // Material 1 = Procedural glowing skyscraper facade & windows
+            // Material 1 = Textured skyscraper / GTA house facade (detect bright interior lit windows!)
             if (uMaterial > 0.5 && uMaterial < 1.5) {
+                float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
                 float isVertical = 1.0 - abs(N.y);
-                if (isVertical > 0.5) {
-                    vec2 cell = fract(vUV);
-                    vec2 cellId = floor(vUV);
-                    float winX = step(0.16, cell.x) * step(cell.x, 0.84);
-                    float winY = step(0.22, cell.y) * step(cell.y, 0.82);
-                    float isWin = winX * winY;
-                    float rnd = hash21(cellId);
-                    float lit = step(0.46, rnd);
-                    vec3 warmLight = mix(vec3(1.0, 0.78, 0.42), vec3(0.65, 0.88, 1.0), step(0.80, rnd));
-                    vec3 darkGlass = mix(vec3(0.08, 0.14, 0.24), vec3(0.24, 0.34, 0.46), 0.35 + 0.3 * sin(vUV.y * 0.5));
-                    // Subtle sky sunset reflection on glass panes
-                    float reflectTint = clamp(0.2 + 0.45 * (1.0 - max(dot(N, V), 0.0)), 0.0, 0.7);
-                    vec3 winGlass = mix(darkGlass, vec3(0.95, 0.58, 0.32), reflectTint * 0.45);
-                    baseColor = mix(baseColor * 0.78, winGlass, isWin);
-                    emissive = warmLight * (isWin * lit * (0.72 + 0.18 * sin(rnd * 20.0 + uTime * 0.4)));
-                    specStrength = mix(0.05, 0.65, isWin);
-                    shininess = mix(12.0, 64.0, isWin);
-                } else {
-                    // Rooftop concrete/tar subtle grid
-                    vec2 rg = fract(vUV * 0.35);
-                    float seam = step(0.96, rg.x) + step(0.96, rg.y);
-                    baseColor = mix(baseColor, baseColor * 0.72, clamp(seam, 0.0, 1.0) * 0.45);
-                    specStrength = 0.06;
-                }
+                float warmLit = smoothstep(0.56, 0.85, luma) * isVertical;
+                // Warm evening interior window glow pops realistically against sunset shadows!
+                emissive = baseColor * warmLit * 0.85;
+                // Sky reflection sheen across vertical glass windows
+                float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.001), 3.2);
+                baseColor = mix(baseColor, mix(vec3(0.95, 0.58, 0.34), vec3(0.55, 0.72, 0.92), 0.3), fresnel * isVertical * 0.24);
+                specStrength = mix(0.08, 0.72, isVertical);
+                shininess = 56.0;
+                // Ground contact ambient occlusion anchors buildings realistically onto sidewalks!
+                float ao = mix(0.60, 1.0, smoothstep(0.0, 28.0, vWorldPos.y));
+                baseColor *= ao;
             }
-            // Material 2 = Gritty asphalt road with sheen & markings texture
+            // Material 2 = Textured gritty asphalt road with damp golden-hour Fresnel sheen
             else if (uMaterial > 1.5 && uMaterial < 2.5) {
-                float noise = hash21(floor(vUV * 6.0));
-                baseColor *= (0.91 + noise * 0.18);
-                // Slight sunset wet-road specular reflection
-                specStrength = 0.34;
-                shininess = 32.0;
+                float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.001), 3.5);
+                vec3 skyRefl = mix(vec3(0.95, 0.56, 0.32), vec3(0.70, 0.80, 0.92), uIsSnow);
+                baseColor = mix(baseColor, skyRefl * 0.55, fresnel * 0.30);
+                specStrength = 0.52;
+                shininess = 44.0;
             }
-            // Material 3 = Animated coastal ocean water
+            // Material 3 = Animated Pacific coastal ocean water with golden sun shimmer
             else if (uMaterial > 2.5 && uMaterial < 3.5) {
-                float w1 = sin(vWorldPos.x * 0.032 + uTime * 1.45 + vWorldPos.z * 0.015);
-                float w2 = cos(vWorldPos.z * 0.028 - uTime * 1.1 + vWorldPos.x * 0.018);
-                float ripple = (w1 + w2) * 0.5;
-                N = normalize(vec3(ripple * 0.12, 1.0, (w1 - w2) * 0.09));
-                baseColor = mix(vec3(0.04, 0.25, 0.42), vec3(0.09, 0.44, 0.62), ripple * 0.5 + 0.5);
-                specStrength = 0.95;
-                shininess = 96.0;
-            }
-            // Material 5 = Sidewalk concrete paving / terrain noise
-            else if (uMaterial > 4.5 && uMaterial < 5.5) {
-                vec2 tile = fract(vUV);
-                float line = step(0.95, tile.x) + step(0.95, tile.y);
-                float grain = hash21(floor(vUV * 3.0));
-                baseColor *= (0.92 + grain * 0.14);
-                baseColor = mix(baseColor, baseColor * 0.72, clamp(line, 0.0, 1.0) * 0.4);
-                specStrength = 0.07;
-            }
-            // Material 6 = Glossy automotive metallic paint
-            else if (uMaterial > 5.5 && uMaterial < 6.5) {
+                float w1 = sin(vWorldPos.x * 0.028 + uTime * 1.45 + vWorldPos.z * 0.015);
+                float w2 = cos(vWorldPos.z * 0.024 - uTime * 1.15 + vWorldPos.x * 0.018);
+                float w3 = sin((vWorldPos.x - vWorldPos.z) * 0.055 + uTime * 2.1);
+                float ripple = (w1 + w2 + w3 * 0.6) * 0.38;
+                N = normalize(vec3(ripple * 0.14, 1.0, (w1 - w2) * 0.11));
                 float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.001), 3.0);
-                baseColor = mix(baseColor, vec3(1.0, 0.76, 0.52), fresnel * 0.28);
-                specStrength = 0.85;
-                shininess = 72.0;
+                vec3 deepCol = vec3(0.03, 0.16, 0.28);
+                vec3 shallowCol = vec3(0.06, 0.36, 0.50);
+                baseColor = mix(deepCol, shallowCol, ripple * 0.5 + 0.5);
+                baseColor = mix(baseColor, mix(vec3(0.96, 0.58, 0.34), vec3(0.80, 0.88, 0.96), uIsSnow), fresnel * 0.45);
+                specStrength = 1.25;
+                shininess = 110.0;
+            }
+            // Material 5 = Concrete sidewalk / terrain organic matte
+            else if (uMaterial > 4.5 && uMaterial < 5.5) {
+                specStrength = 0.09;
+                shininess = 18.0;
+            }
+            // Material 6 = Automotive clearcoat metallic paint (sharp sunset reflections!)
+            else if (uMaterial > 5.5 && uMaterial < 6.5) {
+                float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.001), 2.8);
+                vec3 envRefl = mix(vec3(0.98, 0.68, 0.42), vec3(0.45, 0.58, 0.78), clamp(N.y, 0.0, 1.0));
+                baseColor = mix(baseColor, envRefl, fresnel * 0.42);
+                specStrength = 1.18;
+                shininess = 92.0;
             }
 
-            // Directional sunset sunlight + hemisphere sky/ground ambient bounce
+            // Directional sunset key light + cool twilight hemisphere bounce
             float ndl = max(dot(N, L), 0.0);
-            vec3 sunColor = mix(vec3(1.0, 0.76, 0.52), vec3(0.94, 0.97, 1.0), uIsSnow);
-            vec3 skyAmb = mix(vec3(0.32, 0.28, 0.44), vec3(0.55, 0.65, 0.78), uIsSnow);
-            vec3 gndAmb = mix(vec3(0.18, 0.13, 0.14), vec3(0.36, 0.40, 0.48), uIsSnow);
+            vec3 sunColor = mix(vec3(1.12, 0.78, 0.50), vec3(0.95, 0.98, 1.0), uIsSnow);
+            vec3 skyAmb = mix(vec3(0.28, 0.30, 0.46), vec3(0.55, 0.64, 0.78), uIsSnow);
+            vec3 gndAmb = mix(vec3(0.14, 0.11, 0.12), vec3(0.32, 0.36, 0.44), uIsSnow);
             vec3 ambient = mix(gndAmb, skyAmb, N.y * 0.5 + 0.5);
 
             float spec = pow(max(dot(N, H), 0.0), shininess) * specStrength;
-            vec3 litColor = baseColor * (ambient * 0.95 + sunColor * ndl * 0.92) + sunColor * spec + emissive;
+            vec3 lit = baseColor * (ambient * 0.92 + sunColor * ndl * 0.96) + sunColor * spec + emissive;
 
-            // Golden-hour distance atmospheric fog
+            // Golden-hour coastal haze fog
             float dist = length(vWorldPos - uCamPos);
-            float fogFactor = clamp((dist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
-            fogFactor = fogFactor * fogFactor;
-            vec3 finalColor = mix(litColor, uFogColor, fogFactor);
+            float fogF = clamp((dist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
+            fogF = fogF * fogF;
+            vec3 fogged = mix(lit, uFogColor, fogF);
 
-            gl_FragColor = vec4(finalColor, vColor.a);
+            // ACES filmic tone mapping for crisp mature GTA V contrast
+            vec3 mapped = acesFilm(fogged * 1.12);
+            gl_FragColor = vec4(mapped, vColor.a);
         }
     """
 }

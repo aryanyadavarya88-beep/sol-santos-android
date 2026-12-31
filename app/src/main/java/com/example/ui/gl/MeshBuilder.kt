@@ -240,76 +240,205 @@ class MeshBatch(initialFloats: Int = 12000) {
     }
 
     /**
-     * Real 3D palm tree with gently curving segmented trunk and 8 drooping fronds.
+     * Sloped hipped/pitched roof with overhanging eaves for authentic GTA 5 Vinecrest villas
+     * and Grove South neighborhood homes.
+     */
+    fun addHippedRoof(
+        minX: Float, minZ: Float, maxX: Float, maxZ: Float,
+        baseY: Float, peakH: Float,
+        overhang: Float,
+        r: Float, g: Float, b: Float,
+        uvScale: Float = 0.025f
+    ) {
+        val x0 = minX - overhang
+        val x1 = maxX + overhang
+        val z0 = minZ - overhang
+        val z1 = maxZ + overhang
+        val w = x1 - x0
+        val d = z1 - z0
+        val inset = minOf(w, d) * 0.34f
+        val rx0 = if (w >= d) x0 + inset else (x0 + x1) * 0.5f
+        val rx1 = if (w >= d) x1 - inset else (x0 + x1) * 0.5f
+        val rz0 = if (d > w) z0 + inset else (z0 + z1) * 0.5f
+        val rz1 = if (d > w) z1 - inset else (z0 + z1) * 0.5f
+        val yPeak = baseY + peakH
+
+        // Front (+Z)
+        quad(
+            x0, baseY, z1, x1, baseY, z1, rx1, yPeak, rz1, rx0, yPeak, rz1,
+            0f, 0.72f, 0.69f, r, g, b, 1f,
+            0f, 0f, w * uvScale, peakH * uvScale * 1.4f
+        )
+        // Back (-Z)
+        quad(
+            x1, baseY, z0, x0, baseY, z0, rx0, yPeak, rz0, rx1, yPeak, rz0,
+            0f, 0.72f, -0.69f, r * 0.90f, g * 0.90f, b * 0.90f, 1f,
+            0f, 0f, w * uvScale, peakH * uvScale * 1.4f
+        )
+        // Right (+X)
+        quad(
+            x1, baseY, z1, x1, baseY, z0, rx1, yPeak, rz0, rx1, yPeak, rz1,
+            0.69f, 0.72f, 0f, r * 0.95f, g * 0.95f, b * 0.95f, 1f,
+            0f, 0f, d * uvScale, peakH * uvScale * 1.4f
+        )
+        // Left (-X)
+        quad(
+            x0, baseY, z0, x0, baseY, z1, rx0, yPeak, rz1, rx0, yPeak, rz0,
+            -0.69f, 0.72f, 0f, r * 0.88f, g * 0.88f, b * 0.88f, 1f,
+            0f, 0f, d * uvScale, peakH * uvScale * 1.4f
+        )
+    }
+
+    /**
+     * Tapered/sloped oriented 3D box (top face narrower/inset from bottom) for realistic
+     * sculpted car cabins, windshields, sloped hoods, and wheel arches.
+     */
+    fun addOrientedTaperedBox(
+        cx: Float, y0: Float, y1: Float, cz: Float,
+        yaw: Float,
+        botFrontX: Float, botRearX: Float, botHalfZ: Float,
+        topFrontX: Float, topRearX: Float, topHalfZ: Float,
+        r: Float, g: Float, b: Float, a: Float = 1f,
+        topBright: Float = 1.15f,
+        frontShade: Float = 0.82f,
+        rearShade: Float = 0.82f
+    ) {
+        val cs = cos(yaw)
+        val sn = sin(yaw)
+        fun tx(lx: Float, lz: Float) = cx + lx * cs - lz * sn
+        fun tz(lx: Float, lz: Float) = cz + lx * sn + lz * cs
+
+        // Front windshield/nose (+X)
+        quad(
+            tx(botFrontX, -botHalfZ), y0, tz(botFrontX, -botHalfZ),
+            tx(botFrontX, botHalfZ), y0, tz(botFrontX, botHalfZ),
+            tx(topFrontX, topHalfZ), y1, tz(topFrontX, topHalfZ),
+            tx(topFrontX, -topHalfZ), y1, tz(topFrontX, -topHalfZ),
+            cs * 0.65f, 0.76f, sn * 0.65f,
+            (r * frontShade).coerceIn(0f, 1f), (g * frontShade).coerceIn(0f, 1f), (b * frontShade).coerceIn(0f, 1f), a
+        )
+        // Rear window/trunk (-X)
+        quad(
+            tx(-botRearX, botHalfZ), y0, tz(-botRearX, botHalfZ),
+            tx(-botRearX, -botHalfZ), y0, tz(-botRearX, -botHalfZ),
+            tx(-topRearX, -topHalfZ), y1, tz(-topRearX, -topHalfZ),
+            tx(-topRearX, topHalfZ), y1, tz(-topRearX, topHalfZ),
+            -cs * 0.65f, 0.76f, -sn * 0.65f,
+            (r * rearShade).coerceIn(0f, 1f), (g * rearShade).coerceIn(0f, 1f), (b * rearShade).coerceIn(0f, 1f), a
+        )
+        // Right (+Z)
+        quad(
+            tx(botFrontX, botHalfZ), y0, tz(botFrontX, botHalfZ),
+            tx(-botRearX, botHalfZ), y0, tz(-botRearX, botHalfZ),
+            tx(-topRearX, topHalfZ), y1, tz(-topRearX, topHalfZ),
+            tx(topFrontX, topHalfZ), y1, tz(topFrontX, topHalfZ),
+            -sn, 0.25f, cs, r * 0.94f, g * 0.94f, b * 0.94f, a
+        )
+        // Left (-Z)
+        quad(
+            tx(-botRearX, -botHalfZ), y0, tz(-botRearX, -botHalfZ),
+            tx(botFrontX, -botHalfZ), y0, tz(botFrontX, -botHalfZ),
+            tx(topFrontX, -topHalfZ), y1, tz(topFrontX, -topHalfZ),
+            tx(-topRearX, -topHalfZ), y1, tz(-topRearX, -topHalfZ),
+            sn, 0.25f, -cs, r * 0.90f, g * 0.90f, b * 0.90f, a
+        )
+        // Top (+Y)
+        quad(
+            tx(-topRearX, -topHalfZ), y1, tz(-topRearX, -topHalfZ),
+            tx(topFrontX, -topHalfZ), y1, tz(topFrontX, -topHalfZ),
+            tx(topFrontX, topHalfZ), y1, tz(topFrontX, topHalfZ),
+            tx(-topRearX, topHalfZ), y1, tz(-topRearX, topHalfZ),
+            0f, 1f, 0f,
+            (r * topBright).coerceIn(0f, 1f), (g * topBright).coerceIn(0f, 1f), (b * topBright).coerceIn(0f, 1f), a
+        )
+    }
+
+    /**
+     * Realistic 3D California palm tree with gracefully curving ringed trunk,
+     * coconut crown cluster, and 10 multi-segment feather-drooping fronds.
      */
     fun addPalmTree(x: Float, z: Float, scale: Float, seed: Float) {
-        val trunkH = 44f * scale
-        val leanX = sin(seed) * 7f * scale
-        val leanZ = cos(seed * 1.3f) * 7f * scale
-        val segs = 4
+        val trunkH = 52f * scale
+        val leanX = sin(seed) * 9f * scale
+        val leanZ = cos(seed * 1.3f) * 9f * scale
+        val segs = 6
         var prevX = x
         var prevZ = z
         var prevY = 0f
-        var prevR = 3.2f * scale
+        var prevR = 3.0f * scale
         for (s in 1..segs) {
             val t = s / segs.toFloat()
             val curX = x + leanX * t * t
             val curZ = z + leanZ * t * t
             val curY = trunkH * t
-            val curR = (3.2f - 1.5f * t) * scale
-            // Simple 5-sided trunk ring
-            val sides = 5
+            val curR = (3.0f - 1.45f * t) * scale
+            val sides = 6
             for (k in 0 until sides) {
                 val a0 = k * (2f * PI.toFloat() / sides)
                 val a1 = (k + 1) * (2f * PI.toFloat() / sides)
                 val c0 = cos(a0); val s0 = sin(a0)
                 val c1 = cos(a1); val s1 = sin(a1)
-                val shade = 0.85f + 0.15f * (s % 2)
+                val shade = 0.78f + 0.16f * (s % 2)
                 quad(
                     prevX + c0 * prevR, prevY, prevZ + s0 * prevR,
                     prevX + c1 * prevR, prevY, prevZ + s1 * prevR,
                     curX + c1 * curR, curY, curZ + s1 * curR,
                     curX + c0 * curR, curY, curZ + s0 * curR,
-                    c0, 0.1f, s0,
-                    0.38f * shade, 0.25f * shade, 0.16f * shade, 1f
+                    c0, 0.08f, s0,
+                    0.34f * shade, 0.24f * shade, 0.16f * shade, 1f
                 )
             }
             prevX = curX; prevZ = curZ; prevY = curY; prevR = curR
         }
 
-        // 8 arched drooping palm fronds
-        val frondCount = 8
+        // Coconut / crown bulb
+        addBox(prevX - 2.6f * scale, prevY - 2.5f * scale, prevZ - 2.6f * scale, prevX + 2.6f * scale, prevY + 1.5f * scale, prevZ + 2.6f * scale, 0.24f, 0.18f, 0.11f)
+
+        // 10 realistic arched drooping fronds
+        val frondCount = 10
         for (f in 0 until frondCount) {
             val ang = f * (2f * PI.toFloat() / frondCount) + seed * 0.4f
             val dirX = cos(ang)
             val dirZ = sin(ang)
             val perpX = -dirZ
             val perpZ = dirX
-            val len = (24f + (f % 2) * 5f) * scale
-            val midX = prevX + dirX * len * 0.52f
-            val midZ = prevZ + dirZ * len * 0.52f
-            val midY = prevY + 7f * scale
+            val layer = f % 2
+            val len = (26f + layer * 6f) * scale
+            val p1x = prevX + dirX * len * 0.36f
+            val p1z = prevZ + dirZ * len * 0.36f
+            val p1y = prevY + (8f + layer * 3f) * scale
+            val p2x = prevX + dirX * len * 0.72f
+            val p2z = prevZ + dirZ * len * 0.72f
+            val p2y = prevY + (2f + layer * 1.5f) * scale
             val tipX = prevX + dirX * len
             val tipZ = prevZ + dirZ * len
-            val tipY = prevY - 5f * scale
-            val w = 3.8f * scale
-            val gTone = 0.44f + (f % 3) * 0.08f
-            // Inner rising frond segment
+            val tipY = prevY - (10f - layer * 2f) * scale
+            val w1 = 2.6f * scale
+            val w2 = 4.2f * scale
+            val w3 = 2.8f * scale
+            val gTone = 0.36f + (f % 3) * 0.06f
             quad(
-                prevX - perpX * w * 0.4f, prevY, prevZ - perpZ * w * 0.4f,
-                prevX + perpX * w * 0.4f, prevY, prevZ + perpZ * w * 0.4f,
-                midX + perpX * w, midY, midZ + perpZ * w,
-                midX - perpX * w, midY, midZ - perpZ * w,
+                prevX - perpX * w1 * 0.4f, prevY, prevZ - perpZ * w1 * 0.4f,
+                prevX + perpX * w1 * 0.4f, prevY, prevZ + perpZ * w1 * 0.4f,
+                p1x + perpX * w2, p1y, p1z + perpZ * w2,
+                p1x - perpX * w2, p1y, p1z - perpZ * w2,
                 0f, 1f, 0f,
-                0.15f, gTone, 0.18f, 1f
+                0.15f, gTone, 0.14f, 1f
             )
-            // Outer drooping tip
+            quad(
+                p1x - perpX * w2, p1y, p1z - perpZ * w2,
+                p1x + perpX * w2, p1y, p1z + perpZ * w2,
+                p2x + perpX * w3, p2y, p2z + perpZ * w3,
+                p2x - perpX * w3, p2y, p2z - perpZ * w3,
+                dirX * 0.25f, 0.94f, dirZ * 0.25f,
+                0.12f, gTone * 0.88f, 0.12f, 1f
+            )
             tri(
-                midX - perpX * w, midY, midZ - perpZ * w,
-                midX + perpX * w, midY, midZ + perpZ * w,
+                p2x - perpX * w3, p2y, p2z - perpZ * w3,
+                p2x + perpX * w3, p2y, p2z + perpZ * w3,
                 tipX, tipY, tipZ,
-                dirX * 0.35f, 0.85f, dirZ * 0.35f,
-                0.12f, gTone * 0.85f, 0.14f, 1f
+                dirX * 0.45f, 0.82f, dirZ * 0.45f,
+                0.10f, gTone * 0.72f, 0.10f, 1f
             )
         }
     }
