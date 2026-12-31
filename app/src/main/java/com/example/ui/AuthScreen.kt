@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,7 +71,8 @@ import com.example.ui.theme.VincentBlue
 
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    onPlayOffline: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -82,13 +84,15 @@ fun AuthScreen(
 
     LaunchedEffect(Unit) {
         contentVisible = true
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope
-        )
+        if (onPlayOffline == null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope
+            )
+        }
     }
 
     val heroPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_hero_splash_1798713332889) else null
@@ -237,69 +241,118 @@ fun AuthScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                     }
 
-                    Button(
-                        onClick = {
-                            errorMessage = null
-                            isLoading = true
-                            onGoogleSignInClicked(
-                                context = context,
-                                credentialManager = credentialManager,
-                                onAuthSuccess = {
-                                    isLoading = false
-                                    onAuthSuccess()
-                                },
-                                onAuthError = { msg ->
-                                    isLoading = false
-                                    errorMessage = msg
-                                },
-                                scope = scope,
-                                onAuthCancelled = {
-                                    isLoading = false
-                                }
-                            )
-                        },
-                        enabled = !isLoading,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SunsetGold,
-                            contentColor = ObsidianVoid
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("google_sign_in_button")
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = ObsidianVoid,
-                                strokeWidth = 2.5.dp
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
+                    if (onPlayOffline != null) {
+                        Surface(
+                            color = SunsetGold.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, SunsetGold.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        ) {
                             Text(
-                                text = "ENTERING...",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                text = "Cloud Save is disabled in this APK (no Firebase config). You can jump right in offline!",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                                color = SunsetGold,
+                                modifier = Modifier.padding(10.dp),
+                                textAlign = TextAlign.Center
                             )
-                        } else {
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = onPlayOffline,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SunsetGold,
+                                contentColor = ObsidianVoid
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .testTag("play_offline_button")
+                        ) {
                             Icon(
-                                imageVector = Icons.Rounded.Login,
+                                imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "SIGN IN WITH GOOGLE",
+                                text = "PLAY OFFLINE",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                             )
                         }
-                    }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Add Firebase config (google-services.json) to enable Google Sign-In & Cloud Save.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF8C98AA),
+                            textAlign = TextAlign.Center
+                        )
+                    } else {
+                        Button(
+                            onClick = {
+                                errorMessage = null
+                                isLoading = true
+                                onGoogleSignInClicked(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    onAuthSuccess = {
+                                        isLoading = false
+                                        onAuthSuccess()
+                                    },
+                                    onAuthError = { msg ->
+                                        isLoading = false
+                                        errorMessage = msg
+                                    },
+                                    scope = scope,
+                                    onAuthCancelled = {
+                                        isLoading = false
+                                    }
+                                )
+                            },
+                            enabled = !isLoading,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SunsetGold,
+                                contentColor = ObsidianVoid
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .testTag("google_sign_in_button")
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = ObsidianVoid,
+                                    strokeWidth = 2.5.dp
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "ENTERING...",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Login,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "SIGN IN WITH GOOGLE",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Cloud Save powered securely by Firebase",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF8C98AA)
-                    )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Cloud Save powered securely by Firebase",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF8C98AA)
+                        )
+                    }
                 }
             }
         }

@@ -3,7 +3,7 @@ package com.example.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.CharacterId
-import com.example.data.GameRepository
+import com.example.data.GameDataSource
 import com.example.data.MissionProgressDoc
 import com.example.data.PlayerProfileDoc
 import com.example.data.UiState
@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
 class GameViewModel(
     private val userId: String,
     private val displayNameHint: String?,
-    private val repository: GameRepository
+    private val repository: GameDataSource,
+    val isOfflineOnly: Boolean = false
 ) : ViewModel() {
 
     private val _haptics = MutableSharedFlow<HapticCue>(extraBufferCapacity = 8)
@@ -94,6 +95,9 @@ class GameViewModel(
     val briefingMission: StateFlow<MissionDef?> = _briefingMission.asStateFlow()
 
     init {
+        if (isOfflineOnly) {
+            _notice.value = "Offline mode: progress is not synced to cloud."
+        }
         viewModelScope.launch {
             repository.ensureProfileExists(displayNameHint)
                 .onFailure { _notice.value = "Offline mode: cloud save unavailable right now." }

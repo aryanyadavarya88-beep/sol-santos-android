@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
-class GameRepository(private val db: FirebaseFirestore) {
+class GameRepository(private val db: FirebaseFirestore) : GameDataSource {
 
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -40,7 +40,7 @@ class GameRepository(private val db: FirebaseFirestore) {
         return trimmed.ifEmpty { "Driver" }
     }
 
-    fun observeProfile(expectedUid: String): Flow<PlayerProfileDoc?> = flow {
+    override fun observeProfile(expectedUid: String): Flow<PlayerProfileDoc?> = flow {
         require(expectedUid.isNotBlank()) { "Expected UID must not be blank" }
         val path = "users/$expectedUid"
         emitAll(
@@ -66,7 +66,7 @@ class GameRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    fun observeMissionProgress(expectedUid: String): Flow<Map<String, MissionProgressDoc>> = flow {
+    override fun observeMissionProgress(expectedUid: String): Flow<Map<String, MissionProgressDoc>> = flow {
         require(expectedUid.isNotBlank()) { "Expected UID must not be blank" }
         val path = "users/$expectedUid/missionProgress"
         emitAll(
@@ -94,7 +94,7 @@ class GameRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    suspend fun ensureProfileExists(displayNameHint: String?): Result<Unit> {
+    override suspend fun ensureProfileExists(displayNameHint: String?): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
@@ -127,7 +127,7 @@ class GameRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun updateProfileFields(fields: Map<String, Any>): Result<Unit> {
+    override suspend fun updateProfileFields(fields: Map<String, Any>): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
@@ -150,7 +150,7 @@ class GameRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun recordMissionCompletion(
+    override suspend fun recordMissionCompletion(
         missionId: String,
         medal: MedalTier,
         elapsedSeconds: Int,

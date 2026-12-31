@@ -74,6 +74,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import coil.compose.AsyncImage
 import com.example.auth.signOutUser
 import com.example.data.GameRepository
+import com.example.data.LocalOfflineGameStore
 import com.example.data.PlayerProfileDoc
 import com.example.data.UiState
 import com.example.game.HapticCue
@@ -123,7 +124,35 @@ private fun SolSantosAppRoot() {
     val context = LocalContext.current
     val firebaseReady = remember(context) { FirebaseApp.getApps(context).isNotEmpty() }
     if (!firebaseReady) {
-        AuthScreen(onAuthSuccess = {})
+        var playOffline by remember { mutableStateOf(false) }
+        if (!playOffline) {
+            AuthScreen(
+                onAuthSuccess = {},
+                onPlayOffline = { playOffline = true }
+            )
+        } else {
+            key("offline_local") {
+                val vm: GameViewModel = viewModel(
+                    key = "offline_local",
+                    factory = viewModelFactory {
+                        initializer {
+                            GameViewModel(
+                                userId = "offline_local",
+                                displayNameHint = "Driver",
+                                repository = LocalOfflineGameStore(),
+                                isOfflineOnly = true
+                            )
+                        }
+                    }
+                )
+                GameScreen(
+                    vm = vm,
+                    userEmail = "Offline Mode (No Cloud Save)",
+                    isOfflineMode = true,
+                    onSignOutComplete = { playOffline = false }
+                )
+            }
+        }
         return
     }
 
@@ -168,7 +197,8 @@ private fun SolSantosAppRoot() {
 private fun GameScreen(
     vm: GameViewModel,
     userEmail: String?,
-    onSignOutComplete: () -> Unit
+    onSignOutComplete: () -> Unit,
+    isOfflineMode: Boolean = false
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -612,7 +642,8 @@ private fun GameScreen(
                 onFastTravel = { vm.fastTravel(it) },
                 onSignOut = {
                     showPhoneTab = null
-                    signOutUser(credentialManager, scope, onSignOutComplete)
+                    if (isOfflineMode) onSignOutComplete()
+                    else signOutUser(credentialManager, scope, onSignOutComplete)
                 },
                 onClose = { showPhoneTab = null }
             )
